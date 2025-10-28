@@ -1,49 +1,54 @@
 import serial
 import time
 
-# Configure the serial port
-# Change 'COM3' to your Arduino's port (e.g., 'COM3' on Windows, '/dev/ttyUSB0' on Linux, '/dev/cu.usbserial' on Mac)
-SERIAL_PORT = 'COM6'  # Change this to your port
+# Configuration
+SERIAL_PORT = 'COM8'  # Change this to your Arduino port (COM3, COM4, etc. on Windows or /dev/ttyUSB0, /dev/ttyACM0 on Linux/Mac)
 BAUD_RATE = 9600
 
-try:
-    # Open serial connection
-    ser = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=1)
-    time.sleep(2)  # Wait for Arduino to reset
-    
-    print("Connected to Arduino on", SERIAL_PORT)
-    print("Reading IR sensor data... (Press Ctrl+C to stop)")
-    print("-" * 40)
-    
-    # Read data continuously
-    while True:
-        if ser.in_waiting > 0:
-            # Read line from serial port
-            line = ser.readline().decode('utf-8').strip()
-            
-            # Print the IR sensor reading
-            print(f"IR Sensor: {line}")
-            
-            # Optional: Process the data
-            if line.isdigit():
-                value = int(line)
-                if value == 0:
-                    print("  → Object detected!")
+def read_rfid():
+    """Read RFID card UIDs from Arduino via serial communication"""
+    try:
+        # Open serial connection
+        ser = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=1)
+        print(f"Connected to {SERIAL_PORT} at {BAUD_RATE} baud")
+        
+        # Wait for Arduino to initialize
+        time.sleep(2)
+        
+        print("Waiting for RFID cards...")
+        print("-" * 40)
+        
+        while True:
+            # Read line from serial
+            if ser.in_waiting > 0:
+                line = ser.readline().decode('utf-8').strip()
+                
+                # Check if it's a card UID
+                if line.startswith("CARD_UID:"):
+                    uid = line.split("CARD_UID:")[1]
+                    print(f"Card detected! UID: {uid}")
+                    
+                    # You can process the UID here
+                    # For example, store it in a database, trigger an action, etc.
+                    
                 else:
-                    print("  → No object")
+                    # Print other messages from Arduino
+                    print(line)
+    
+    except serial.SerialException as e:
+        print(f"Error: {e}")
+        print("Make sure:")
+        print("1. Arduino is connected")
+        print("2. Correct port is specified")
+        print("3. No other program is using the serial port")
+    
+    except KeyboardInterrupt:
+        print("\nProgram stopped by user")
+    
+    finally:
+        if 'ser' in locals() and ser.is_open:
+            ser.close()
+            print("Serial connection closed")
 
-except serial.SerialException as e:
-    print(f"Error: Could not open serial port {SERIAL_PORT}")
-    print(f"Details: {e}")
-    print("\nMake sure:")
-    print("1. Arduino is connected")
-    print("2. Correct port is specified")
-    print("3. Arduino IDE Serial Monitor is closed")
-    
-except KeyboardInterrupt:
-    print("\n\nStopping...")
-    
-finally:
-    if 'ser' in locals() and ser.is_open:
-        ser.close()
-        print("Serial port closed")
+if __name__ == "__main__":
+    read_rfid()
