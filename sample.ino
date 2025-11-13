@@ -24,8 +24,16 @@ bool irSensorActive = false;
 unsigned long irActiveStartTime = 0;
 bool buzzerActive = false;
 
+// RFID buzzer feedback tracking
+bool rfidBuzzerActive = false;
+unsigned long rfidBuzzerStartTime = 0;
+
 void setup() {
   Serial.begin(9600);
+  
+  // Wait for serial to be ready
+  while (!Serial && millis() < 3000);
+  
   SPI.begin();
   rfid.PCD_Init();
   
@@ -42,6 +50,24 @@ void setup() {
   
   Serial.println("RFID Reader Ready");
   Serial.println("IR Sensor Monitoring Active");
+  
+  // Show RFID reader version
+  byte v = rfid.PCD_ReadRegister(rfid.VersionReg);
+  Serial.print("MFRC522 Version: 0x");
+  Serial.println(v, HEX);
+  
+  if (v == 0x00 || v == 0xFF) {
+    Serial.println("WARNING: Communication failure with RFID reader!");
+    Serial.println("Check wiring connections:");
+    Serial.println("  SDA -> Pin 10");
+    Serial.println("  SCK -> Pin 13");
+    Serial.println("  MOSI -> Pin 11");
+    Serial.println("  MISO -> Pin 12");
+    Serial.println("  RST -> Pin 9");
+    Serial.println("  GND -> GND");
+    Serial.println("  3.3V -> 3.3V");
+  }
+  
   Serial.println("Scan a card...");
   Serial.println("---");
 }
@@ -52,6 +78,15 @@ void loop() {
   
   // Check IR sensor and control buzzer
   checkIRSensor();
+  
+  // Handle RFID buzzer timing (non-blocking)
+  if (rfidBuzzerActive) {
+    if (millis() - rfidBuzzerStartTime >= 1000) {
+      noTone(BUZZER_PIN_1);
+      digitalWrite(BUZZER_PIN_1, LOW);
+      rfidBuzzerActive = false;
+    }
+  }
 }
 
 void checkRFID() {
@@ -78,25 +113,29 @@ void checkRFID() {
   }
   uidString.toUpperCase();
   
-  // Send to serial
-  Serial.print("CARD_UID:");
+  // Display UID
+  Serial.print("CARD DETECTED! UID: ");
   Serial.println(uidString);
+  
+  // Play buzzer for 1 second (non-blocking)
+  if (!rfidBuzzerActive) {
+    tone(BUZZER_PIN_1, 2000);  // 2000 Hz tone for RFID feedback
+    rfidBuzzerActive = true;
+    rfidBuzzerStartTime = millis();
+  }
   
   // Halt PICC
   rfid.PICC_HaltA();
   // Stop encryption on PCD
   rfid.PCD_StopCrypto1();
-  
-  delay(1000);  // Prevent multiple reads
 }
 
 void checkIRSensor() {
-  // Read IR sensor (assuming LOW = object detected, HIGH = no object)
-  // Adjust if your sensor works differently
+  // Read IR sensor (INVERTED: HIGH = object detected, LOW = no object)
   bool currentIRState = digitalRead(IR_SENSOR_PIN);
   
-  // If IR sensor detects something (is active)
-  if (currentIRState == LOW) {
+  // If IR sensor detects something (HIGH instead of LOW)
+  if (currentIRState == HIGH) {
     // If this is a new detection, record start time
     if (!irSensorActive) {
       irSensorActive = true;
@@ -114,7 +153,7 @@ void checkIRSensor() {
     }
   } 
   else {
-    // IR sensor is inactive
+    // IR sensor is inactive (LOW = clear)
     if (irSensorActive) {
       irSensorActive = false;
       Serial.println("IR Sensor: Clear");
@@ -130,17 +169,15 @@ void checkIRSensor() {
 }
 
 void activateBuzzer() {
-  // Generate tone on buzzer
-  // You can use tone() function or manual digitalWrite
-  tone(BUZZER_PIN_1, 1000);  // 1000 Hz tone
-  // Alternative manual method:
-  // digitalWrite(BUZZER_PIN_1, HIGH);
-  // digitalWrite(BUZZER_PIN_2, LOW);
+  // Generate tone on buzzer (different frequency from RFID beep)
+  tone(BUZZER_PIN_1, 1000);  // 1000 Hz tone for IR alert
 }
 
 void deactivateBuzzer() {
-  // Turn off buzzer
-  noTone(BUZZER_PIN_1);
+  // Turn off buzzer (only if not playing RFID feedback)
+  if (!rfidBuzzerActive) {
+    noTone(BUZZER_PIN_1);
+  }
   digitalWrite(BUZZER_PIN_1, LOW);
   digitalWrite(BUZZER_PIN_2, LOW);
 }
