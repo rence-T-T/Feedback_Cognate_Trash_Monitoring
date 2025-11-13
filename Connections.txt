@@ -1,0 +1,25 @@
+IR Sensor (3 pins):
+
+VCC → 5V on Arduino
+GND → GND on Arduino
+OUT → Pin 2 on Arduino (digital input)
+
+Piezo Buzzer (2 pins):
+
+Positive (+) → Pin 3 on Arduino
+Negative (-) → Pin 4 on Arduino (or GND)
+
+RFID Module (already in your original code):
+
+SDA/SS → Pin 10
+SCK → Pin 13
+MOSI → Pin 11
+MISO → Pin 12
+RST → Pin 9
+VCC → 3.3V
+GND → GND
+
+
+
+root
+password
